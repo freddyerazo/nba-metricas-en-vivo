@@ -17,7 +17,41 @@
   const fix = (v, d) => (v === null || v === undefined || !Number.isFinite(v) ? '–' : v.toFixed(d));
   const ymd = s => s.slice(0, 10).replace(/-/g, '');
 
-  const state = { loaded: false, loading: false, timer: null, standings: null, check: null };
+  const state = { loaded: false, loading: false, timer: null, liveTimer: null, standings: null, check: null, live: new Map(), liveGames: [] };
+  const LIVE_MS = 30 * 1000;
+
+  // ── Partidos en juego: un color por partido, compartido por sus dos equipos ──
+  // Colores distinguibles en tema claro y oscuro; si hay más partidos que
+  // colores se repiten, y el aviso "vs RIVAL" deshace la ambigüedad.
+  const MATCH_COLORS = ['#2563eb', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#65a30d', '#ea580c', '#0d9488', '#a21caf', '#ca8a04', '#4f46e5', '#be123c'];
+  function liveDetail(st) {
+    const name = st.type && st.type.name;
+    const q = n => (n <= 4 ? 'Q' + n : n === 5 ? 'OT' : 'OT' + (n - 4));
+    if (name === 'STATUS_HALFTIME') return 'Descanso';
+    if (name === 'STATUS_END_PERIOD') return 'Fin ' + q(st.period);
+    return q(st.period) + ' ' + (st.displayClock || '');
+  }
+  function setLive(events) {
+    const games = (events || []).filter(ev => ev.status && ev.status.type && ev.status.type.state === 'in')
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1));
+    state.live = new Map();
+    state.liveGames = games.map((ev, i) => {
+      const c = ev.competitions[0];
+      const away = c.competitors.find(x => x.homeAway === 'away'), home = c.competitors.find(x => x.homeAway === 'home');
+      const g = { color: MATCH_COLORS[i % MATCH_COLORS.length], detail: liveDetail(ev.status), away, home };
+      const mk = (me, opp, at) => ({ color: g.color, detail: g.detail, opp: opp.team.abbreviation, at, mine: Number(me.score) || 0, theirs: Number(opp.score) || 0 });
+      state.live.set(String(away.team.id), mk(away, home, true));
+      state.live.set(String(home.team.id), mk(home, away, false));
+      return g;
+    });
+  }
+  async function refreshLive() {
+    if (document.hidden || !isVisible() || !state.standings) return;
+    try {
+      setLive((await API.scoreboard()).events);
+      renderTables(state.standings, state.check);
+    } catch (e) { /* se reintenta en el siguiente ciclo */ }
+  }
 
   // ── Pestañas (sincronizadas con el hash) ──
   // En vivo / Por jugar / Finalizados comparten el panel de partidos con un
@@ -44,8 +78,12 @@
       if (!state.loaded) load();
       clearInterval(state.timer);
       state.timer = setInterval(() => { if (!document.hidden && isVisible()) load(); }, REFRESH_MS);
+      clearInterval(state.liveTimer);
+      state.liveTimer = setInterval(refreshLive, LIVE_MS);
+      if (state.loaded) refreshLive();
     } else {
       clearInterval(state.timer);
+      clearInterval(state.liveTimer);
     }
   }
   const isVisible = () => !document.getElementById('view-clasificacion').hidden;
@@ -106,6 +144,7 @@
       const [stJson, sbToday] = await Promise.all([API.standings(), API.scoreboard()]);
       const st = SD.parseEspnStandings(stJson);
       state.standings = st;
+      setLive(sbToday.events);
       renderTables(st, state.check);
 
       // Días con partidos de esta temporada hasta hoy (calendario de ESPN)
@@ -207,9 +246,11 @@
             </tr></thead>
             <tbody>${g.teams.map(t => {
               const z = SD.zone(t.seed);
-              return `<tr class="${z ? 'z-' + z : ''}">
+              const lv = state.live.get(t.id);
+              const chip = lv ? `<span class="live-chip" title="En juego: ${esc(t.abbr)} ${lv.mine} – ${lv.theirs} ${esc(lv.opp)} · ${esc(lv.detail)}"><span class="lc-dot" aria-hidden="true"></span>${lv.at ? '@' : 'vs'} ${esc(lv.opp)} · ${lv.mine}-${lv.theirs} · ${esc(lv.detail)}</span>` : '';
+              return `<tr class="${z ? 'z-' + z : ''}${lv ? ' playing' : ''}"${lv ? ` style="--mc:${lv.color}"` : ''}>
                 <td class="c-seed">${t.seed || '–'}</td>
-                <td class="c-team"><div class="team-cell">${t.logo ? `<img src="${esc(t.logo)}" alt="" width="22" height="22" loading="lazy">` : ''}<span class="t-abbr">${esc(t.abbr)}</span><span class="t-name">${esc(t.short || t.name)}</span></div></td>
+                <td class="c-team"><div class="team-cell">${t.logo ? `<img src="${esc(t.logo)}" alt="" width="22" height="22" loading="lazy">` : ''}<span class="t-abbr">${esc(t.abbr)}</span><span class="t-name">${esc(t.short || t.name)}</span>${chip}</div></td>
                 <td>${t.wins ?? '–'}</td><td>${t.losses ?? '–'}</td>
                 <td>${t.pct !== null ? t.pct.toFixed(3).replace(/^0/, '') : '–'}</td>
                 <td>${esc(t.gb || '–')}</td>
@@ -224,7 +265,12 @@
           </table>
         </div>
       </section>`).join('');
-    document.getElementById('standings-container').innerHTML = html + `
+    const legend = state.liveGames.length
+      ? `<div class="live-legend"><span class="ll-title">En juego ahora (${state.liveGames.length}):</span>${state.liveGames.map(m =>
+          `<span class="live-chip" style="--mc:${m.color}"><span class="lc-dot" aria-hidden="true"></span>${esc(m.away.team.abbreviation)} ${esc(m.away.score)} – ${esc(m.home.score)} ${esc(m.home.team.abbreviation)} · ${esc(m.detail)}</span>`).join('')}
+          <span class="ll-note">Los dos equipos de cada partido llevan el mismo color. Se actualiza cada 30 s.</span></div>`
+      : '<div class="live-legend empty">Ahora no hay partidos en juego. Cuando los haya, los dos equipos de cada partido se resaltarán con el mismo color.</div>';
+    document.getElementById('standings-container').innerHTML = legend + html + `
       <p class="how-note">
         <span class="zone-key z-playoffs"></span> Puestos 1–6: playoffs directos ·
         <span class="zone-key z-playin"></span> 7–10: play-in. Racha: G = ganados, P = perdidos seguidos.

@@ -409,6 +409,20 @@ main { max-width: 1280px; margin: 0 auto; padding: 24px 20px 64px; }
 .zone-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
 .zone-key.z-playoffs { background: var(--ink-1); }
 .zone-key.z-playin { background: var(--ink-3); }
+/* Partidos en juego: los dos equipos de un partido comparten color (--mc) */
+.standings-table tr.playing td { background: color-mix(in srgb, var(--mc) 13%, transparent); }
+.standings-table tr.playing:hover td { background: color-mix(in srgb, var(--mc) 20%, transparent); }
+.standings-table tr.playing td.c-team { box-shadow: inset 4px 0 0 var(--mc); }
+.standings-table tr.playing .t-abbr { color: var(--mc); }
+.live-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 0.72rem; font-weight: 700; padding: 2px 9px; border-radius: 999px;
+  color: var(--ink-1); background: color-mix(in srgb, var(--mc) 16%, var(--surface)); border: 1px solid color-mix(in srgb, var(--mc) 55%, transparent); white-space: nowrap; }
+.lc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mc); flex: none; animation: lc-pulse 1.6s ease-in-out infinite; }
+@keyframes lc-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .lc-dot { animation: none; } }
+.live-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; font-size: 0.82rem; color: var(--ink-2); }
+.live-legend.empty { color: var(--ink-3); }
+.ll-title { font-weight: 800; color: var(--ink-1); }
+.ll-note { color: var(--ink-3); font-size: 0.76rem; flex-basis: 100%; }
 .vbadge { display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; cursor: help; }
 .vbadge.good { color: var(--ink-3); }
 .vbadge.minor { color: var(--warn); background: var(--warn-soft); }
