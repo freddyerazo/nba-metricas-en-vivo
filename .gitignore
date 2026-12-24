@@ -1,0 +1,17 @@
+# Configuración local de Claude Code
+.claude/
+
+# Registros del registrador (contienen rutas locales) y marcas de jornada
+data/logs/
+
+# Copias de seguridad locales
+data/*.backup-*.jsonl
+
+# Maquetas antiguas, no forman parte de la app
+gemini-code-*.html
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store
+node_modules/

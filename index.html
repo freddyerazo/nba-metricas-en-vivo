@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NBA Analytics — Métricas en vivo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>
+  // Tema guardado (claro por defecto); se aplica antes de pintar para evitar parpadeo
+  try { if (localStorage.getItem("nba-theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) {}
+</script>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <a href="#" class="logo" aria-label="NBA Analytics, inicio">NBA<span>&amp;</span>ANALYTICS</a>
+    <nav class="site-nav" aria-label="Secciones">
+      <a href="#envivo">En vivo</a>
+      <a href="#porjugar">Por jugar</a>
+      <a href="#rendimiento">Rendimiento</a>
+      <a href="#clasificacion">Clasificación</a>
+      <a href="#modelo">Cómo funciona</a>
+    </nav>
+  </div>
+  <div class="header-right">
+    <span class="auto-pill" id="auto-pill" title="La página se actualiza sola: el marcador cada 5 s con partidos en juego (la jugada a jugada cada 20 s y la línea en vivo cada 60 s), cada 30 s cuando uno está por empezar y cada 5 min el resto del tiempo. ESPN publica los datos con unos 25–60 s de retraso respecto a la transmisión.">
+      <span class="auto-dot" aria-hidden="true"></span><span class="auto-text">Auto</span>
+    </span>
+    <span class="last-update" id="last-update">Cargando…</span>
+    <button class="btn btn-icon" id="theme-btn" type="button" title="Cambiar entre tema claro y oscuro" aria-label="Cambiar tema">☾</button>
+    <button class="btn btn-icon" id="refresh-btn" type="button" title="Actualizar ahora (no hace falta: se actualiza sola)" aria-label="Actualizar ahora">↻</button>
+  </div>
+  <div class="countdown-bar"><div class="countdown-fill" id="countdown-fill"></div></div>
+</header>
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="hero-content">
+    <h1 id="hero-title">Respondemos las preguntas más <br>interesantes del <span class="highlight">baloncesto.</span></h1>
+    <p class="subtitle">Proyecciones en vivo, probabilidades calibradas con una temporada completa y una calculadora de mercados de cuarto para cada partido de la NBA.</p>
+    <div class="cta-buttons">
+      <a href="#partidos" class="btn-primary">Ver partidos</a>
+      <a href="#modelo" class="btn-secondary">Cómo funciona el modelo</a>
+    </div>
+    <div class="hero-stats" id="hero-stats"></div>
+  </div>
+</section>
+
+<main>
+  <div class="tabs" role="tablist" aria-label="Vistas">
+    <button class="tab" role="tab" id="tab-envivo" aria-controls="view-partidos" aria-selected="true" data-view="envivo"><span class="tab-live-dot" aria-hidden="true"></span>En vivo <span class="tab-count" id="count-envivo"></span></button>
+    <button class="tab" role="tab" id="tab-porjugar" aria-controls="view-partidos" aria-selected="false" data-view="porjugar" tabindex="-1">Por jugar <span class="tab-count" id="count-porjugar"></span></button>
+    <button class="tab" role="tab" id="tab-finalizados" aria-controls="view-partidos" aria-selected="false" data-view="finalizados" tabindex="-1">Finalizados <span class="tab-count" id="count-finalizados"></span></button>
+    <button class="tab" role="tab" id="tab-rendimiento" aria-controls="view-rendimiento" aria-selected="false" data-view="rendimiento" tabindex="-1">Rendimiento</button>
+    <button class="tab" role="tab" id="tab-clasificacion" aria-controls="view-clasificacion" aria-selected="false" data-view="clasificacion" tabindex="-1">Clasificación</button>
+  </div>
+
+  <section id="view-partidos" role="tabpanel" aria-labelledby="tab-envivo">
+    <div class="games-bar">
+    <h2 class="section-title" id="partidos"><span id="games-title">Partidos</span> <span class="title-sub" id="games-sub"></span></h2>
+    <nav class="date-nav" aria-label="Fecha">
+      <button class="btn" id="prev-day" type="button" aria-label="Día anterior">‹</button>
+      <span class="date-label" id="date-label">&nbsp;</span>
+      <button class="btn" id="next-day" type="button" aria-label="Día siguiente">›</button>
+      <button class="btn" id="today" type="button">Hoy</button>
+    </nav>
+    </div>
+    <div class="view-tools" id="view-tools"></div>
+    <div id="games-container">
+      <div class="state-box"><div class="spinner"></div>Conectando con ESPN…</div>
+    </div>
+  </section>
+
+  <section id="view-rendimiento" role="tabpanel" aria-labelledby="tab-rendimiento" hidden>
+    <h2 class="section-title">Rendimiento <span>del modelo</span></h2>
+    <div id="perf-container"><div class="state-box">Cargando…</div></div>
+  </section>
+
+  <section id="view-clasificacion" role="tabpanel" aria-labelledby="tab-clasificacion" hidden>
+    <h2 class="section-title" id="clasificacion">Tabla de <span>posiciones</span></h2>
+    <div class="verify" id="verify-box" aria-live="polite"></div>
+    <div id="standings-container">
+      <div class="state-box"><div class="spinner"></div>Cargando clasificación…</div>
+    </div>
+  </section>
+
+  <section class="how" aria-labelledby="modelo">
+    <h2 class="section-title" id="modelo">Cómo funciona <span>el modelo</span></h2>
+    <div class="how-grid" id="how-grid"></div>
+    <p class="how-note">Son estimaciones estadísticas, no garantías. Las casas de apuestas cobran un margen (alrededor del 5–9 % en vivo) y la línea O/U ya resume casi toda la información pública del partido.</p>
+  </section>
+</main>
+
+<script src="data/live-lines.js"></script>
+<script src="data/performance.js"></script>
+<script src="js/calibration.js"></script>
+<script src="js/quarter-dist.js"></script>
+<script src="js/winprob-cal.js"></script>
+<script src="js/metrics.js"></script>
+<script src="js/standings.js"></script>
+<script src="js/api.js"></script>
+<script src="js/chart.js"></script>
+<script src="js/app.js"></script>
+<script src="js/standings-view.js"></script>
+<script src="js/performance-view.js"></script>
+</body>
+</html>
