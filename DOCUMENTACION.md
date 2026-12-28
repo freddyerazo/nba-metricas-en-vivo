@@ -187,7 +187,7 @@ Proyección = puntos actuales + (línea/48) · minutos restantes + ajuste final
 - **Aviso en pantalla:** el modelo no conoce alineaciones, lesiones ni faltas. Con mucho tiempo por jugar, un valor alto suele indicar información que el modelo no tiene, y la cuota tiene que ser del mismo momento que el marcador.
 
 ### 4.5b Hándicap del partido completo (panel "Hándicap")
-- **Qué muestra:** escalera de 13 líneas .5 centrada en la más pareja, con P(cubrir) y cuota justa `(1 − p_devolución)/p` de cada lado. Debajo, una comparación con una línea y dos cuotas de la casa: probabilidad del modelo, probabilidad de la casa sin margen y valor esperado. Se ve antes del partido y en vivo.
+- **Qué muestra:** una sola fila, la línea .5 más pareja (la más cercana al 50 % para los dos equipos), con P(cubrir) y cuota justa `(1 − p_devolución)/p` de cada lado. Debajo, una comparación con una línea y dos cuotas de la casa: probabilidad del modelo, probabilidad de la casa sin margen y valor esperado. Se ve antes del partido y en vivo.
 - **Modelo** (`handicapProb`, `handicapLadder` en metrics.js): margen final ~ N(mean, σ(línea)), con el `mean` de 4.6.
   - `σ(línea) = σ_medida · (1 + (coverScale − 1)·máx(0, 1 − |línea − spread|/8))`.
   - En la línea del spread coincide con P(cubrir) de la franja.

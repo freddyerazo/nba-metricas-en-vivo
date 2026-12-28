@@ -682,28 +682,22 @@
     const id = a.ev.id;
     const v = state.hcp[id] || (state.hcp[id] = { line: '', oH: '', oA: '' });
     const H = esc(a.home.team.abbreviation), A = esc(a.away.team.abbreviation);
-    const rows = M.handicapLadder(w, 6);
-    const typed = parseFloat(v.line);
     const sp = w.spreadLine;
     const cell = (label, p, push, cls) => `
       <td class="hcp-side ${cls}"><span class="hcp-line">${label}</span><strong>${pct(p)}</strong><span class="hcp-odds">${oddsTxt(fairOdds(p, push))}</span></td>`;
-    const gaps = rows.map(x => Math.abs(x.pHome - 0.5));
-    const evenIdx = gaps.indexOf(Math.min(...gaps));
-    const body = rows.map((r, i) => {
-      const even = i === evenIdx;
-      const tags = [even ? '<span class="hcp-tag">más pareja</span>' : '', sp !== null && r.line === sp ? '<span class="hcp-tag prev">spread previo</span>' : ''].join('');
-      const fav = r.pAway > r.pHome ? 'fav-a' : 'fav-h';
-      return `<tr class="${even ? 'even' : ''} ${r.line === typed ? 'typed' : ''}">
-        ${cell(`${A} ${signed(-r.line, 1)}`, r.pAway, r.pPush, fav === 'fav-a' ? 'hi' : '')}
-        ${cell(`${H} ${signed(r.line, 1)}`, r.pHome, r.pPush, fav === 'fav-h' ? 'hi' : '')}
-        <td class="hcp-tags">${tags}</td>
+    // Una sola fila: la línea .5 más pareja (la más cercana al 50 % para los dos)
+    const r = M.handicapLadder(w, 1).reduce((b, x) => (Math.abs(x.pHome - 0.5) < Math.abs(b.pHome - 0.5) ? x : b));
+    const tag = sp !== null && r.line === sp ? '<span class="hcp-tag prev">= spread previo</span>' : '';
+    const body = `<tr class="even">
+        ${cell(`${A} ${signed(-r.line, 1)}`, r.pAway, r.pPush, r.pAway > r.pHome ? 'hi' : '')}
+        ${cell(`${H} ${signed(r.line, 1)}`, r.pHome, r.pPush, r.pHome >= r.pAway ? 'hi' : '')}
+        <td class="hcp-tags">${tag}</td>
       </tr>`;
-    }).join('');
     const ctx = a.clock.state === 'pre' ? 'antes del partido' : `margen actual ${a.hPts - a.aPts === 0 ? 'empate' : (a.hPts > a.aPts ? H : A) + ' +' + Math.abs(a.hPts - a.aPts)}`;
-    const note = `Probabilidad de que cada equipo cubra el hándicap del partido completo (prórroga incluida) y, debajo, la <strong>cuota justa</strong> (sin margen de la casa): si la casa paga más que eso, la apuesta tiene valor según el modelo. Usa el margen proyectado de la franja superior con la incertidumbre medida por minuto. En la línea del spread previo coincide con "cubre" de la franja. Las líneas ±0.5 equivalen a ganar el partido (no hay empates); para eso la franja usa un modelo afinado solo para la victoria, algo más preciso, y puede diferir unos puntos. Validado con 1,18 millones de pares estado-línea de 2025-26 y 2026-27: lo predicho y lo ocurrido difieren 0.7 % de media (0.8–0.9 % junto al spread). No conoce lesiones, faltas ni rotaciones: con mucho tiempo por jugar, una diferencia grande con la casa suele indicar información que el modelo no tiene.`;
+    const note = `Línea de hándicap más pareja según el modelo (la más cercana al 50 % para los dos equipos) y probabilidad de que cada equipo la cubra en el partido completo (prórroga incluida) y, debajo, la <strong>cuota justa</strong> (sin margen de la casa): si la casa paga más que eso, la apuesta tiene valor según el modelo. Usa el margen proyectado de la franja superior con la incertidumbre medida por minuto. En la línea del spread previo coincide con "cubre" de la franja. Las líneas ±0.5 equivalen a ganar el partido (no hay empates); para eso la franja usa un modelo afinado solo para la victoria, algo más preciso, y puede diferir unos puntos. Validado con 1,18 millones de pares estado-línea de 2025-26 y 2026-27: lo predicho y lo ocurrido difieren 0.7 % de media (0.8–0.9 % junto al spread). No conoce lesiones, faltas ni rotaciones: con mucho tiempo por jugar, una diferencia grande con la casa suele indicar información que el modelo no tiene.`;
     return `
       <section class="block hcp" data-ev="${esc(id)}">
-        <div class="block-title">Hándicap <span class="title-hint">prob. de cubrir · cuota justa · ${ctx}</span>${info(note)}</div>
+        <div class="block-title">Hándicap <span class="title-hint">línea más pareja · prob. de cubrir · cuota justa · ${ctx}</span>${info(note)}</div>
         <div class="table-scroll">
           <table class="hcp-table">
             <thead><tr><th>${A}</th><th>${H}</th><th></th></tr></thead>
@@ -734,9 +728,6 @@
     if (!v || !a || !a.win) return;
     v[field] = e.target.value.replace(',', '.');
     document.getElementById('hcp-res-' + id).innerHTML = hcpCompareHTML(a, v);
-    const typed = parseFloat(v.line);
-    const rows = M.handicapLadder(a.win, 6);
-    box.querySelectorAll('.hcp-table tbody tr').forEach((tr, i) => tr.classList.toggle('typed', !!rows[i] && rows[i].line === typed));
   }
 
   function breakdownSection(a) {

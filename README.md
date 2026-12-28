@@ -220,7 +220,7 @@ Usa el cuarto en curso; durante una pausa, el siguiente.
 
 ### Panel Hándicap (partido completo, líneas alternativas)
 
-Muestra una escalera de 13 líneas .5 alrededor de la más pareja, como la presentan las casas. Para cada equipo da la probabilidad de cubrir y la **cuota justa** (sin margen). Debajo se pueden escribir una línea cualquiera y las dos cuotas de la casa para ver la probabilidad del modelo, la de la casa sin margen y el **valor esperado**. Se ve antes del partido y en vivo.
+Muestra una sola fila: la línea .5 **más pareja** según el modelo (la más cercana al 50 % para los dos equipos), con la probabilidad de cubrir de cada equipo y su **cuota justa** (sin margen). Debajo se pueden escribir una línea cualquiera y las dos cuotas de la casa para ver la probabilidad del modelo, la de la casa sin margen y el **valor esperado**. Se ve antes del partido y en vivo.
 
 - **Modelo** (`M.handicapProb`, `M.handicapLadder`): margen final del modelo de victoria (margen actual + lo que el spread anticipa para el tiempo restante) con σ medida por minuto (`marginQ80`). En la propia línea del spread previo la σ es la de "cubre" (× `coverScale`), así que ambos coinciden. Desde ahí va bajando hasta la σ medida, que alcanza a 8 puntos de la línea. Se mezcla la σ, no la probabilidad, para que la probabilidad baje siempre al subir la línea.
 - **Líneas enteras:** devolución si el margen cae justo en la línea. **−0.5, 0 y +0.5** son la misma apuesta (no hay empates en la NBA).
