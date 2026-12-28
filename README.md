@@ -66,7 +66,7 @@ Para ejecutar las pruebas (requiere Node 18 o superior):
 node --test tests/metrics.test.js
 ```
 
-Actualmente: **75 pruebas, todas correctas**: `node --test tests/metrics.test.js tests/standings.test.js tests/production.test.js` (en Node 24, `node --test tests/` no funciona). `tests/production.test.js` contiene 5 pruebas de aceptación con partidos reales: coherencia matemática, cobertura de los rangos por tramo, calibración de las probabilidades, comparación con las alternativas e integración. Hay que pasarlas antes de publicar cambios en las métricas.
+Actualmente: **79 pruebas, todas correctas**: `node --test tests/metrics.test.js tests/standings.test.js tests/production.test.js` (en Node 24, `node --test tests/` no funciona). `tests/production.test.js` contiene 5 pruebas de aceptación con partidos reales: coherencia matemática, cobertura de los rangos por tramo, calibración de las probabilidades (incluido el hándicap alternativo), comparación con las alternativas e integración. Hay que pasarlas antes de publicar cambios en las métricas.
 
 ## Métricas
 
@@ -217,6 +217,21 @@ Usa el cuarto en curso; durante una pausa, el siguiente.
 - **Validación** (`node tools/build-quarter-dist.js`, ajusta antes del 15-feb y valida después): 147.600 predicciones con diferencias de 1.3 puntos porcentuales o menos entre lo predicho y lo ocurrido. Usar el contexto del partido mejora el Brier en los tres mercados: total 0.178 → 0.175, equipo 0.219 → 0.215, hándicap 0.199 → 0.195.
 - **Límites:** no conoce alineaciones, lesiones, faltas acumuladas ni el ritmo del partido. Con mucho tiempo por jugar, un valor alto suele significar que la casa tiene información que el modelo no tiene. Además, la cuota tiene que ser del mismo momento que el marcador.
 - **Regenerar:** `node tools/build-quarter-dist.js --write` → `js/quarter-dist.js`
+
+### Panel Hándicap (partido completo, líneas alternativas)
+
+Muestra una escalera de 13 líneas .5 alrededor de la más pareja, como la presentan las casas. Para cada equipo da la probabilidad de cubrir y la **cuota justa** (sin margen). Debajo se pueden escribir una línea cualquiera y las dos cuotas de la casa para ver la probabilidad del modelo, la de la casa sin margen y el **valor esperado**. Se ve antes del partido y en vivo.
+
+- **Modelo** (`M.handicapProb`, `M.handicapLadder`): margen final del modelo de victoria (margen actual + lo que el spread anticipa para el tiempo restante) con σ medida por minuto (`marginQ80`). En la propia línea del spread previo la σ es la de "cubre" (× `coverScale`), así que ambos coinciden. Desde ahí va bajando hasta la σ medida, que alcanza a 8 puntos de la línea. Se mezcla la σ, no la probabilidad, para que la probabilidad baje siempre al subir la línea.
+- **Líneas enteras:** devolución si el margen cae justo en la línea. **−0.5, 0 y +0.5** son la misma apuesta (no hay empates en la NBA).
+- **Validación** (1,18 M de pares estado-línea de 2025-26 y 2026-27, con líneas hasta ±16 del margen proyectado y ±12 del spread):
+  - con la σ de "cubre" (× 1.24) en todas las líneas: error de calibración del 3.2 %, que sube al 6 % a más de 12 pts del spread;
+  - solo con la σ medida: 2.6 % junto al spread;
+  - con la mezcla: **0.7 % global** y 0.8–0.9 % junto al spread.
+
+  Prueba de aceptación 3b: 1.4 % y 0.7 % en los tramos de validación.
+- **Diferencia con la franja:** las líneas ±0.5 equivalen a ganar el partido. La franja usa para eso un modelo afinado solo para la victoria (log-loss 0.347 frente a 0.360) y puede diferir unos puntos.
+- **Límites:** los mismos que la calculadora de cuarto (lesiones, faltas, rotaciones, cuotas del mismo momento).
 
 ### Variables probadas y descartadas
 

@@ -6,7 +6,7 @@
  *
  *  1. Coherencia matemática (propiedades, 20 000 estados aleatorios + Φ exacta)
  *  2. Cobertura real de los rangos por tramo del partido (dos temporadas)
- *  3. Calibración de las probabilidades: P(Over), P(gana), P(cubre)
+ *  3. Calibración de las probabilidades: P(Over), P(gana), P(cubre) y hándicap alternativo
  *  4. El modelo elegido frente a sus alternativas (bayesiano, lineal, línea en vivo, cuartos)
  *  5. Integración: archivos que carga la app, orden de carga y robustez en casos límite
  */
@@ -156,6 +156,34 @@ for (const [name, games] of SEASONS) {
     assert.ok(eC < coverLimit, `P(cubre) descalibrada: ECE ${pct(eC)}`);
     assert.ok(brier(over) < 0.25 && brier(win) < brier(winNoSpread) && brier(cover) < 0.25);
   });
+
+  // Panel de hándicap: escalera de líneas .5 alrededor del margen proyectado (±16)
+  // y líneas a ±1–12 del spread previo. Calibración global y lejos del spread.
+  test(`3b · Calibración del hándicap (líneas alternativas) · ${name}`, () => {
+    const all = [], far = [];
+    for (const g of games) {
+      if (!Number.isFinite(g.spread)) continue;
+      const fm = g.homeFinal - g.awayFinal;
+      for (let m = 0; m <= 47; m += 3) {
+        const [a, h] = at(g, m * 60);
+        const w = M.winProbability({ margin: h - a, remainingSec: 2880 - m * 60, spread: g.spread });
+        const lines = new Set();
+        for (let o = -16; o <= 15; o++) lines.add(-(Math.round(w.mean) + o + 0.5));
+        for (let k = -12; k <= 12; k++) lines.add(g.spread + k);
+        for (const line of lines) {
+          const r = M.handicapProb(w, line);
+          if (fm + line === 0) continue;   // devolución
+          const pair = [r.pHome / (1 - r.pPush), fm + line > 0 ? 1 : 0];
+          all.push(pair);
+          if (Math.abs(line - g.spread) >= 8) far.push(pair);
+        }
+      }
+    }
+    const eA = ece(all), eF = ece(far);
+    console.log(`   [3b] ${name}: hándicap ECE ${pct(eA)} (${all.length} pares) · a ≥8 pts del spread ${pct(eF)}`);
+    assert.ok(eA < 0.025, `hándicap descalibrado: ECE ${pct(eA)}`);
+    assert.ok(eF < 0.03, `hándicap lejos del spread descalibrado: ECE ${pct(eF)}`);
+  });
 }
 
 // ── 4 ───────────────────────────────────────────────────────────────────────
@@ -243,6 +271,7 @@ test('5 · Integración con la app y casos límite', () => {
     if (Number.isFinite(c.line)) assert.ok(p.pOver >= 0 && p.pOver <= 1);
     const w = M.winProbability({ margin: c.margin || 0, remainingSec: c.remainingSec, spread: -4.5 });
     assert.ok([w.pHome, w.lo, w.hi, w.pHomeCover].every(Number.isFinite), 'winProbability no finita: ' + JSON.stringify(c));
+    assert.ok(M.handicapLadder(w, 6).every(r => [r.pHome, r.pAway, r.pPush].every(Number.isFinite)), 'hándicap no finito: ' + JSON.stringify(c));
   }
   const tie = M.winProbability({ margin: 0, remainingSec: 0, spread: -4.5 });
   assert.ok(Math.abs(tie.pHome - 0.5) < 1e-9 && tie.hi - tie.lo > 5, 'empate a 0:00: falta la incertidumbre de la prórroga');

@@ -1,6 +1,6 @@
 # NBA & Analytics: documentación del proyecto
 
-**Estado al 24 de diciembre de 2026** · Auditoría estadística y calibración con dos temporadas (v3).
+**Estado al 27 de diciembre de 2026** · Auditoría estadística y calibración con dos temporadas (v3) · panel Hándicap.
 Repositorio: `nba-metricas-en-vivo` · versión en línea en GitHub Pages (ver README).
 
 ---
@@ -43,8 +43,9 @@ Cabecera: [▾] equipos · marcador · estado · parciales por cuarto
 Franja:   probabilidad de victoria · margen proyectado · cubre el spread · ESPN
 Fila 1:   Proyección del total │ Por cuarto y por mitad │ Ritmo
 Fila 2:   Desglose estadístico (z-score, incertidumbre, racha) │ Gráfico en vivo
-Fila 3:   Calculadora de cuarto │ Eficiencia por equipo
-Fila 4:   Pts/min por periodo
+Fila 2b:  Calculadora de cuarto
+Fila 3:   Hándicap (líneas alternativas) │ Pts/min por periodo
+Fila 4:   Eficiencia por equipo
 ```
 - **Tableta:** el tablero pasa a dos columnas. **Móvil:** los paneles se apilan por orden de importancia.
 - **Explicaciones:** las notas largas están en los botones ⓘ.
@@ -184,6 +185,21 @@ Proyección = puntos actuales + (línea/48) · minutos restantes + ajuste final
 - **Salida para cada lado:** probabilidad del modelo, cuota justa (1/p), probabilidad implícita de la casa sin margen, margen de la casa y **valor esperado** (`p·cuota + p_empate − 1`).
 - **Validación:** 147.600 predicciones; lo predicho y lo ocurrido difieren ≤ 1.3 pts. Usar la línea y el spread mejora el Brier: total 0.178 → 0.175, equipo 0.219 → 0.215, hándicap 0.199 → 0.195.
 - **Aviso en pantalla:** el modelo no conoce alineaciones, lesiones ni faltas. Con mucho tiempo por jugar, un valor alto suele indicar información que el modelo no tiene, y la cuota tiene que ser del mismo momento que el marcador.
+
+### 4.5b Hándicap del partido completo (panel "Hándicap")
+- **Qué muestra:** escalera de 13 líneas .5 centrada en la más pareja, con P(cubrir) y cuota justa `(1 − p_devolución)/p` de cada lado. Debajo, una comparación con una línea y dos cuotas de la casa: probabilidad del modelo, probabilidad de la casa sin margen y valor esperado. Se ve antes del partido y en vivo.
+- **Modelo** (`handicapProb`, `handicapLadder` en metrics.js): margen final ~ N(mean, σ(línea)), con el `mean` de 4.6.
+  - `σ(línea) = σ_medida · (1 + (coverScale − 1)·máx(0, 1 − |línea − spread|/8))`.
+  - En la línea del spread coincide con P(cubrir) de la franja.
+  - A 8 pts o más de esa línea se usa la σ medida (`marginQ80`).
+  - Mezclar σ (no probabilidades) mantiene P monótona: la mezcla de probabilidades daba 1.472–20.321 inversiones en el barrido de líneas.
+- **Líneas enteras:** corrección de continuidad (±0.5) y devolución. **|línea| ≤ 0.5** = ganar el partido (sin empates), con la σ de la línea 0.
+- **Por qué no una sola σ:**
+  - Con × 1.24 en todas las líneas, el error de calibración (ECE) era 3.2 % global y 6.3 % a > 12 pts del spread, por demasiado prudente.
+  - Con la σ medida en todas, 2.6–3.0 % junto al spread.
+  - La distribución del error estandarizado es casi normal (P(Z ≤ −1.28) = 0.106, P(Z ≤ 1) = 0.844), así que una tabla empírica no mejoraba.
+- **Validación (27-dic-2026):** 1,18 M de pares estado-línea; ECE global 0.7 % y 0.8–0.9 % a ≤ 3 pts del spread. Prueba de aceptación 3b: 1.4 % (2025-26 desde febrero) y 0.7 % (2026-27); a ≥ 8 pts del spread, 1.6 % y 1.7 %.
+- **Las líneas ±0.5 frente a la franja:** la franja usa kWin/pScale, afinados para la victoria (log-loss 0.347 frente a 0.360 en 2025-26 desde febrero), así que puede diferir unos puntos. No se iguala porque rompería la monotonía de la escalera.
 
 ### 4.6 Probabilidad de victoria y margen final
 ```
@@ -332,7 +348,7 @@ node tools/evaluate-live.js                       # nuestra proyección frente a
 node tools/build-performance.js [desde] [hasta]   # rendimiento por partido → data/performance.js
 
 # Pruebas
-node --test tests/metrics.test.js tests/standings.test.js tests/production.test.js   # 75 pruebas
+node --test tests/metrics.test.js tests/standings.test.js tests/production.test.js   # 79 pruebas
 node --test tests/standings.test.js
 ```
 
@@ -424,3 +440,4 @@ node --test tests/standings.test.js
 | 23-dic | Dos registradores a la vez el 21 y el 22-dic (511 instantáneas duplicadas, ya eliminadas): un proceso que no terminaba su jornada pasaba a la siguiente. Ahora hay candado de instancia única y cada proceso graba una sola jornada. |
 | 23-dic | Evaluada la línea en vivo con 159 partidos: nuestra proyección es mejor (sobre todo en el Q4) y mezclarlas no aporta. Rangos bien calibrados esta temporada (68.8 % / 91.9 %). |
 | 24-dic | Auditoría estadística con 845 partidos de validación. Se retira el modo bayesiano (más error) y la σ condicional. Rangos del total y del margen medidos por minuto y diferencia, racha con frecuencia real (antes Poisson: 25 % de falsos avisos), σ medida para el z-score, P(cubrir) con escala de colas, porcentajes de xPts actualizados, Q4 con percentiles 12–88, mitad del panel Pts/min con la distribución calibrada y referencia propia en quarter-dist. Nuevo data/games-2026-27.jsonl y 5 pruebas de aceptación. |
+| 27-dic | Panel Hándicap con líneas alternativas del partido completo y comparación de cuotas. σ mezclada entre la de "cubre" (en el spread) y la medida (a ≥ 8 pts): ECE 0.7 % en 1,18 M de pares, frente a 3.2 % con la σ inflada en todas las líneas. Prueba de aceptación 3b. |

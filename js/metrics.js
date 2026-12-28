@@ -852,7 +852,62 @@
     const sigmaC = sigmaM * (cfg.coverScale || 1);
     const pHomeCover = !Number.isFinite(opts.spread) ? null
       : sigmaC > 0 ? 1 - normCdf((-s - mean) / sigmaC) : (mean > -s ? 1 : 0);
-    return { pHome, pAway: 1 - pHome, mean, sigma: sigmaM, lo: mean - half80, hi: mean + half80, pHomeCover };
+    return {
+      pHome, pAway: 1 - pHome, mean, sigma: sigmaM, lo: mean - half80, hi: mean + half80, pHomeCover,
+      sigmaCover: sigmaC, spreadLine: Number.isFinite(opts.spread) ? opts.spread : null
+    };
+  }
+
+  /*
+   * Hándicap del partido completo para cualquier línea (líneas alternativas).
+   *   line = hándicap del local (negativo = el local da puntos); el local cubre
+   *   si margen final + line > 0.
+   * Usa el margen del modelo (mean) con una σ que va de la σ ajustada para el
+   * spread previo (coverScale, en la propia línea del spread: coincide con
+   * pHomeCover) a la σ medida del margen (marginQ80) a HCP_BLEND puntos o más.
+   * Medido con 1,18 M de pares estado-línea (2025-26 y 2026-27): con la σ inflada
+   * en todas las líneas el error de calibración era 3.2 % (6 % a >12 pts del
+   * spread); con la σ medida, 2.6 % junto al spread; con esta mezcla, 0.7 %
+   * global y 0.8–0.9 % junto al spread. Mezclar la σ (no la probabilidad)
+   * mantiene P decreciente con la línea.
+   * Líneas enteras: devolución si el margen queda justo en −line (los márgenes
+   * son enteros: corrección de continuidad de ±0.5).
+   */
+  const HCP_BLEND = 8;
+  function handicapSigma(win, line) {
+    const base = win.sigma;
+    const scale = base > 0 && Number.isFinite(win.sigmaCover) ? win.sigmaCover / base : 1;
+    if (!Number.isFinite(win.spreadLine) || !(scale > 1)) return base;
+    const x = Math.max(0, 1 - Math.abs(line - win.spreadLine) / HCP_BLEND);
+    return base * (1 + (scale - 1) * x);
+  }
+  function handicapProb(win, line) {
+    const T = -line, mu = win.mean, s = handicapSigma(win, line);
+    if (!(s > 0)) {
+      const d = mu - T;
+      return { line, pHome: d > 0 ? 1 : 0, pAway: d < 0 ? 1 : 0, pPush: d === 0 ? 1 : 0 };
+    }
+    // En la NBA no hay empates (prórroga): −0.5, 0 y +0.5 son la misma apuesta
+    // (ganar el partido). Se reparte a medias la masa que la normal pone en 0.
+    if (Math.abs(T) <= 0.5) {
+      const pHome = 1 - normCdf(-mu / handicapSigma(win, 0));
+      return { line, pHome, pAway: 1 - pHome, pPush: 0 };
+    }
+    if (Number.isInteger(T)) {
+      const pHome = 1 - normCdf((T + 0.5 - mu) / s), pAway = normCdf((T - 0.5 - mu) / s);
+      return { line, pHome, pAway, pPush: Math.max(0, 1 - pHome - pAway) };
+    }
+    const pHome = 1 - normCdf((T - mu) / s);
+    return { line, pHome, pAway: 1 - pHome, pPush: 0 };
+  }
+  // Escalera de líneas .5 alrededor de la más pareja (≈50 %), del local más
+  // generoso al más exigente (como la muestran las casas).
+  function handicapLadder(win, n) {
+    const k = Number.isFinite(n) ? n : 6;
+    const c = Math.round(-win.mean - 0.5) + 0.5;
+    const out = [];
+    for (let i = k; i >= -k; i--) out.push(handicapProb(win, c + i));
+    return out;
   }
 
   /*
@@ -1027,7 +1082,7 @@
     parseTeamBox, teamPossessions, gamePossessions, trueShooting, expectedPoints,
     quarterState, quarterShifts, quarterMarket, expectedValue, fairFromOdds,
     periodProjections, convolve, distMean, distQuantile, normDist, shiftDist,
-    projectionTimeline, remainingAtSec, refreshDelay, REFRESH, consistentLinescores, winProbability, settleSignal,
+    projectionTimeline, remainingAtSec, refreshDelay, REFRESH, consistentLinescores, winProbability, handicapProb, handicapLadder, settleSignal,
     perMinute, projectTotal, probOver, parseCoreOdds, endgameAdjust, sigmaFor, normCdf, playElapsedSec, recentRate, periodBreakdown, halves, paceTier,
     paceZScore, poissonCdf, scoreRunStats, currentRun, bayesPosteriorRate, conditionalSigma, rangeAt
   };

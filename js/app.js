@@ -16,7 +16,8 @@
     filter: null,         // 'envivo' | 'porjugar' | 'finalizados' (null = automático)
     userChose: false,     // si el usuario eligió pestaña, no se cambia sola
     analyses: {},         // último análisis de cada partido (para la calculadora)
-    calc: {}              // valores escritos en la calculadora de cada partido
+    calc: {},             // valores escritos en la calculadora de cada partido
+    hcp: {}               // línea y cuotas escritas en el panel de hándicap
   };
 
   // ── Utilidades ────────────────────────────────────────────────────────
@@ -636,6 +637,108 @@
     }
   }
 
+  // ── Hándicap del partido (líneas alternativas) ────────────────────────
+
+  // Cuota justa con posible devolución: EV = p·c + push − 1 = 0 ⇒ c = (1 − push)/p
+  const fairOdds = (p, push) => (p > 0 ? (1 - (push || 0)) / p : null);
+  const oddsTxt = c => (c === null ? '–' : c > 100 ? '>100' : num(c, 2));
+
+  function hcpCompareHTML(a, v) {
+    const line = parseFloat(v.line);
+    if (!Number.isFinite(line)) return '<p class="note">Escribe la línea de ' + esc(a.home.team.abbreviation) + ' y las dos cuotas tal como las ves en la casa para ver si hay valor.</p>';
+    const r = M.handicapProb(a.win, line);
+    const oH = parseFloat(v.oH), oA = parseFloat(v.oA);
+    const fair = M.fairFromOdds(oH, oA);
+    const H = a.home.team.abbreviation, A = a.away.team.abbreviation;
+    const row = (label, p, odds, fairP) => {
+      const ev = M.expectedValue(p, r.pPush, odds);
+      const cls = ev === null ? '' : ev > 0 ? 'pos' : 'neg';
+      return `<tr>
+        <td class="abbr">${esc(label)}</td>
+        <td>${pct(p)}</td>
+        <td>${oddsTxt(fairOdds(p, r.pPush))}</td>
+        <td>${fairP === undefined ? '–' : pct(fairP)}</td>
+        <td>${Number.isFinite(odds) ? num(odds, 2) : '–'}</td>
+        <td class="ev ${cls}">${ev === null ? '–' : signed(ev * 100, 1) + '%'}</td>
+      </tr>`;
+    };
+    return `
+      <div class="table-scroll">
+        <table class="team-table calc-table">
+          <thead><tr><th></th><th>Prob. modelo</th><th title="Cuota sin margen que corresponde a esa probabilidad">Cuota justa</th>
+            <th title="Probabilidad que implican las cuotas de la casa, sin su margen">Prob. casa</th><th>Cuota</th><th title="Ganancia media por unidad apostada">Valor</th></tr></thead>
+          <tbody>
+            ${row(`${H} ${signed(line, 1)}`, r.pHome, oH, fair ? fair.p1 : undefined)}
+            ${row(`${A} ${signed(-line, 1)}`, r.pAway, oA, fair ? fair.p2 : undefined)}
+          </tbody>
+        </table>
+      </div>
+      <p class="note">${r.pPush > 0 ? `Empate exacto (devolución): ${pct(r.pPush)}. ` : ''}${fair ? `Margen de la casa: ${pct(fair.margin)}. ` : ''}Solo vale con cuotas de este mismo momento del partido.</p>`;
+  }
+
+  function hcpSection(a) {
+    const w = a.win;
+    if (!w) return '';
+    const id = a.ev.id;
+    const v = state.hcp[id] || (state.hcp[id] = { line: '', oH: '', oA: '' });
+    const H = esc(a.home.team.abbreviation), A = esc(a.away.team.abbreviation);
+    const rows = M.handicapLadder(w, 6);
+    const typed = parseFloat(v.line);
+    const sp = w.spreadLine;
+    const cell = (label, p, push, cls) => `
+      <td class="hcp-side ${cls}"><span class="hcp-line">${label}</span><strong>${pct(p)}</strong><span class="hcp-odds">${oddsTxt(fairOdds(p, push))}</span></td>`;
+    const gaps = rows.map(x => Math.abs(x.pHome - 0.5));
+    const evenIdx = gaps.indexOf(Math.min(...gaps));
+    const body = rows.map((r, i) => {
+      const even = i === evenIdx;
+      const tags = [even ? '<span class="hcp-tag">más pareja</span>' : '', sp !== null && r.line === sp ? '<span class="hcp-tag prev">spread previo</span>' : ''].join('');
+      const fav = r.pAway > r.pHome ? 'fav-a' : 'fav-h';
+      return `<tr class="${even ? 'even' : ''} ${r.line === typed ? 'typed' : ''}">
+        ${cell(`${A} ${signed(-r.line, 1)}`, r.pAway, r.pPush, fav === 'fav-a' ? 'hi' : '')}
+        ${cell(`${H} ${signed(r.line, 1)}`, r.pHome, r.pPush, fav === 'fav-h' ? 'hi' : '')}
+        <td class="hcp-tags">${tags}</td>
+      </tr>`;
+    }).join('');
+    const ctx = a.clock.state === 'pre' ? 'antes del partido' : `margen actual ${a.hPts - a.aPts === 0 ? 'empate' : (a.hPts > a.aPts ? H : A) + ' +' + Math.abs(a.hPts - a.aPts)}`;
+    const note = `Probabilidad de que cada equipo cubra el hándicap del partido completo (prórroga incluida) y, debajo, la <strong>cuota justa</strong> (sin margen de la casa): si la casa paga más que eso, la apuesta tiene valor según el modelo. Usa el margen proyectado de la franja superior con la incertidumbre medida por minuto. En la línea del spread previo coincide con "cubre" de la franja. Las líneas ±0.5 equivalen a ganar el partido (no hay empates); para eso la franja usa un modelo afinado solo para la victoria, algo más preciso, y puede diferir unos puntos. Validado con 1,18 millones de pares estado-línea de 2025-26 y 2026-27: lo predicho y lo ocurrido difieren 0.7 % de media (0.8–0.9 % junto al spread). No conoce lesiones, faltas ni rotaciones: con mucho tiempo por jugar, una diferencia grande con la casa suele indicar información que el modelo no tiene.`;
+    return `
+      <section class="block hcp" data-ev="${esc(id)}">
+        <div class="block-title">Hándicap <span class="title-hint">prob. de cubrir · cuota justa · ${ctx}</span>${info(note)}</div>
+        <div class="table-scroll">
+          <table class="hcp-table">
+            <thead><tr><th>${A}</th><th>${H}</th><th></th></tr></thead>
+            <tbody>${body}</tbody>
+          </table>
+        </div>
+        <div class="calc-form hcp-form">
+          <label>Línea de ${H}
+            <input id="hcp-line-${esc(id)}" data-h="line" inputmode="decimal" placeholder="${sp !== null ? signed(sp, 1) : '-5.5'}" value="${esc(v.line)}">
+          </label>
+          <label>Cuota ${H}
+            <input id="hcp-oH-${esc(id)}" data-h="oH" inputmode="decimal" placeholder="1.90" value="${esc(v.oH)}">
+          </label>
+          <label>Cuota ${A}
+            <input id="hcp-oA-${esc(id)}" data-h="oA" inputmode="decimal" placeholder="1.90" value="${esc(v.oA)}">
+          </label>
+        </div>
+        <div class="calc-result" id="hcp-res-${esc(id)}">${hcpCompareHTML(a, v)}</div>
+      </section>`;
+  }
+
+  function onHcpInput(e) {
+    const field = e.target.dataset && e.target.dataset.h;
+    const box = field && e.target.closest('.hcp');
+    if (!box) return;
+    const id = box.dataset.ev;
+    const v = state.hcp[id], a = state.analyses[id];
+    if (!v || !a || !a.win) return;
+    v[field] = e.target.value.replace(',', '.');
+    document.getElementById('hcp-res-' + id).innerHTML = hcpCompareHTML(a, v);
+    const typed = parseFloat(v.line);
+    const rows = M.handicapLadder(a.win, 6);
+    box.querySelectorAll('.hcp-table tbody tr').forEach((tr, i) => tr.classList.toggle('typed', !!rows[i] && rows[i].line === typed));
+  }
+
   function breakdownSection(a) {
     if (!a.periods.length || a.clock.state === 'pre') return '';
     const all = a.periods.concat(a.halves).filter(p => p.ppm !== null);
@@ -671,7 +774,7 @@
   const PANELS = [
     ['win', 'Probabilidad de victoria'], ['proj', 'Proyección del total'], ['pp', 'Por cuarto y por mitad'],
     ['pace', 'Ritmo'], ['stats', 'Estadísticas en vivo'], ['chart', 'Gráfico en vivo'], ['calc', 'Calculadora de cuarto'],
-    ['eff', 'Eficiencia por equipo'], ['bd', 'Pts/min por periodo']
+    ['hcp', 'Hándicap'], ['eff', 'Eficiencia por equipo'], ['bd', 'Pts/min por periodo']
   ];
   const prefs = {
     read(key, fallback) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; } },
@@ -785,6 +888,7 @@
         ${view.panels.win ? winSection(a) : ''}
         ${preSection(a)}
         ${view.panels.pp ? periodProjSection(a) : ''}
+        ${view.panels.hcp ? hcpSection(a) : ''}
         ${footer}</div>`}
       </article>`;
     }
@@ -803,6 +907,7 @@
           ${panel('stats', live ? statsSection(a) : '')}
           ${panel('chart', chartSection(a))}
           ${panel('calc', live ? calcSection(a) : '')}
+          ${panel('hcp', live ? hcpSection(a) : '')}
           ${panel('eff', teamsSection(a))}
           ${panel('bd', breakdownSection(a))}
         </div>
@@ -960,7 +1065,7 @@
       return (state.analyses[ev.id] = analyze(ev, d.summary || null, d.odds || null));
     });
     const active = document.activeElement;
-    const focusId = active && active.id && active.id.startsWith('calc-') ? active.id : null;
+    const focusId = active && active.id && (active.id.startsWith('calc-') || active.id.startsWith('hcp-')) ? active.id : null;
     const sel = focusId && active.selectionStart !== undefined ? [active.selectionStart, active.selectionEnd] : null;
     const openTables = Array.from(document.querySelectorAll('[data-chart] details[open]')).map(d => d.closest('[data-chart]').dataset.chart);
     container.innerHTML = analyses.map((a, i) => card(a, i, (details[events[i].id] || {}).error && !(details[events[i].id] || {}).summary)).join('');
@@ -1149,6 +1254,7 @@
       ['Proyección del total', `Puntos actuales + lo que falta al ritmo de la <strong>línea O/U</strong>, más un ajuste por faltas y prórroga en los últimos minutos. En validación bajó el error al descanso de ±18.6 (ritmo lineal) a <strong>±13.9 puntos</strong>.`],
       ['Rangos y P(Over)', `Calculados con los errores reales, no con una curva teórica: el rango de 68 % cubrió el <strong>69.8 %</strong> de los finales y el de 90 %, el <strong>90.2 %</strong>.`],
       ['Calculadora de cuarto', `Usa lo que de verdad se anota en el tiempo que le queda al cuarto, ajustado por la línea y el spread. Lo predicho y lo ocurrido difieren <strong>≤1.3 puntos</strong> en 147.600 predicciones.`],
+      ['Hándicap', `Probabilidad de cubrir cada línea alternativa del partido y su <strong>cuota justa</strong>, para compararla con la de la casa. Lo predicho y lo ocurrido difieren <strong>0.7 %</strong> de media en 1,18 millones de pares estado-línea.`],
       ['Gráfico en vivo', `Reconstruye la proyección minuto a minuto con la jugada a jugada de ESPN y la compara con la <strong>línea en vivo</strong> de la casa y la línea previa.`]
     ];
     document.getElementById('how-grid').innerHTML = cards
@@ -1180,6 +1286,7 @@
 
   document.getElementById('games-container').addEventListener('input', onCalcInput);
   document.getElementById('games-container').addEventListener('change', onCalcInput);
+  document.getElementById('games-container').addEventListener('input', onHcpInput);
   // El botón sigue existiendo por si se quiere forzar, pero no hace falta.
   // En la pestaña de clasificación actualiza la tabla en vez de los partidos.
   document.getElementById('refresh-btn').addEventListener('click', () => {

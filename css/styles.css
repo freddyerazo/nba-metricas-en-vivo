@@ -479,10 +479,10 @@ main { max-width: 1280px; margin: 0 auto; padding: 24px 20px 64px; }
   display: grid; gap: 12px; margin-top: 12px;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 0.85fr);
 }
-.dash-live .dash-grid { grid-template-areas: "proj pp pace" "chart chart calc" "eff eff bd"; }
+.dash-live .dash-grid { grid-template-areas: "proj pp pace" "chart chart calc" "hcp hcp bd" "eff eff eff"; }
 .dash-final .dash-grid { grid-template-areas: "proj chart chart" "pace chart chart" "eff eff bd"; }
 .p-proj { grid-area: proj; } .p-pp { grid-area: pp; } .p-pace { grid-area: pace; }
-.p-chart { grid-area: chart; } .p-calc { grid-area: calc; } .p-eff { grid-area: eff; } .p-bd { grid-area: bd; }
+.p-chart { grid-area: chart; } .p-calc { grid-area: calc; } .p-eff { grid-area: eff; } .p-bd { grid-area: bd; } .p-hcp { grid-area: hcp; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; min-width: 0; }
 .dash .panel .block { margin: 0; padding: 0; border: 0; }
 .dash .game-card, .dash .card-footer { margin-top: 10px; }
@@ -502,6 +502,29 @@ main { max-width: 1280px; margin: 0 auto; padding: 24px 20px 64px; }
 .p-bd .bd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .p-bd .bd-grid.halves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .p-eff .note, .p-chart .chart-table { font-size: 0.72rem; }
+
+/* ═══ HÁNDICAP: escalera de líneas alternativas ═══ */
+.hcp-table { width: 100%; border-collapse: separate; border-spacing: 4px 4px; font-variant-numeric: tabular-nums; }
+.hcp-table th { font-size: 0.68rem; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--ink-3); text-align: left; padding: 0 10px; }
+.hcp-side { background: var(--surface-2, rgba(127,127,127,0.07)); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px;
+  display: table-cell; white-space: nowrap; }
+.hcp-side .hcp-line { font-weight: 600; color: var(--ink-2); margin-right: 8px; }
+.hcp-side strong { font-weight: 800; color: var(--ink-1); }
+.hcp-side .hcp-odds { float: right; margin-left: 10px; font-weight: 700; color: var(--accent); }
+.hcp-side.hi strong { color: var(--live); }
+.hcp-table tr.even .hcp-side { border-color: var(--ink-3); }
+.hcp-table tr.typed .hcp-side { outline: 2px solid var(--accent); outline-offset: -1px; }
+.hcp-tags { white-space: nowrap; padding-left: 2px; }
+.hcp-tag { display: inline-block; font-size: 0.62rem; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; color: var(--ink-3);
+  border: 1px solid var(--line-strong); border-radius: 999px; padding: 1px 6px; margin-right: 4px; }
+.hcp-tag.prev { color: var(--accent); border-color: var(--accent); }
+.hcp-form { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 10px; }
+.p-hcp .calc-table th:nth-child(4), .p-hcp .calc-table td:nth-child(4) { display: none; }   /* prob. casa: ya se ve el valor */
+.game-card.compact .hcp { margin-top: 12px; }
+@media (max-width: 520px) {
+  .hcp-side .hcp-odds { float: none; display: block; margin-left: 0; }
+  .hcp-tags { display: none; }
+}
 
 /* ═══ POR JUGAR: tarjetas compactas en rejilla ═══ */
 #games-container.grid-compact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
@@ -539,12 +562,12 @@ main { max-width: 1280px; margin: 0 auto; padding: 24px 20px 64px; }
   .dash-head { grid-template-columns: 1fr auto; }
   .dash-head .head-ls { grid-column: 1 / -1; }
   .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dash-live .dash-grid { grid-template-areas: "proj pp" "pace calc" "chart chart" "eff bd"; }
+  .dash-live .dash-grid { grid-template-areas: "proj pp" "pace calc" "chart chart" "hcp hcp" "eff bd"; }
   .dash-final .dash-grid { grid-template-areas: "proj pace" "chart chart" "eff bd"; }
 }
 @media (max-width: 760px) {
   .dash-grid { grid-template-columns: minmax(0, 1fr); }
-  .dash-live .dash-grid { grid-template-areas: "proj" "pp" "chart" "calc" "pace" "eff" "bd"; }
+  .dash-live .dash-grid { grid-template-areas: "proj" "pp" "chart" "calc" "hcp" "pace" "eff" "bd"; }
   .dash-final .dash-grid { grid-template-areas: "proj" "chart" "pace" "eff" "bd"; }
   #games-container.grid-compact { grid-template-columns: minmax(0, 1fr); }
   .tab { padding: 10px 10px; font-size: 0.85rem; }

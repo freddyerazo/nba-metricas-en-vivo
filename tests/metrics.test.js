@@ -664,3 +664,42 @@ test('quarter-dist trae su media de referencia (no la de calibration.js)', () =>
   const QD = require('../js/quarter-dist.js');
   assert.ok(Number.isFinite(QD.leagueAvgTotal) && QD.leagueAvgTotal > 200);
 });
+
+test('handicapProb: suma 1, devolución en líneas enteras, coincide con pHomeCover en el spread', () => {
+  const q = Array(48).fill(10);
+  const cfg = { k: 1, a: 14, b: 4, kWin: 1, pScale: 1, marginQ80: q, coverScale: 1.25 };
+  const w = M.winProbability({ margin: 4, remainingSec: 1440, spread: -6.5, config: cfg });
+  // En la propia línea del spread: idéntico a "cubre" de la franja
+  const main = M.handicapProb(w, -6.5);
+  close(main.pHome, w.pHomeCover, 1e-12);
+  assert.equal(main.pPush, 0);
+  // Lejos del spread usa la σ medida (sin coverScale)
+  const far = M.handicapProb(w, -20.5);
+  close(far.pHome, 1 - M.normCdf((20.5 - w.mean) / w.sigma), 1e-12);
+  // Línea entera: hay devolución y las tres probabilidades suman 1
+  const whole = M.handicapProb(w, -7);
+  assert.ok(whole.pPush > 0.01 && whole.pPush < 0.1);
+  close(whole.pHome + whole.pAway + whole.pPush, 1, 1e-12);
+  // Simetría: línea del local −x frente a la del visitante
+  const noSp = M.winProbability({ margin: 0, remainingSec: 1440, spread: null, config: cfg });
+  close(M.handicapProb(noSp, -3.5).pHome, M.handicapProb(noSp, 3.5).pAway, 1e-12);
+  // Sin empates en la NBA: −0.5, 0 y +0.5 dan lo mismo y 0 no tiene devolución
+  const p0 = M.handicapProb(w, 0), pm = M.handicapProb(w, -0.5), pp = M.handicapProb(w, 0.5);
+  close(p0.pHome, pm.pHome, 1e-12); close(p0.pHome, pp.pHome, 1e-12); assert.equal(p0.pPush, 0);
+  assert.ok(M.handicapProb(w, 1.5).pHome >= pp.pHome && M.handicapProb(w, -1.5).pHome <= pm.pHome);
+  // Reloj a 0 sin σ: resultado determinista
+  const det = M.handicapProb({ mean: 5, sigma: 0, sigmaCover: 0, spreadLine: null }, -4.5);
+  assert.deepEqual([det.pHome, det.pAway, det.pPush], [1, 0, 0]);
+});
+
+test('handicapLadder: 13 líneas .5, centradas en la más pareja y P decreciente para el local', () => {
+  const w = M.winProbability({ margin: -3, remainingSec: 2000, spread: 2.5 });
+  const L = M.handicapLadder(w, 6);
+  assert.equal(L.length, 13);
+  assert.ok(L.every(r => Math.abs(r.line % 1) === 0.5 && r.pPush === 0));
+  for (let i = 1; i < L.length; i++) {
+    assert.ok(L[i].line < L[i - 1].line);
+    assert.ok(L[i].pHome <= L[i - 1].pHome + 1e-12, 'P(local cubre) no decrece con la línea');
+  }
+  assert.ok(Math.abs(L[6].pHome - 0.5) < 0.1);
+});
