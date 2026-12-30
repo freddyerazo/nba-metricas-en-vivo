@@ -660,3 +660,78 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.85em; backgr
 }
 .collapse-btn svg { transition: transform .15s; }
 .game-card.collapsed .q-table .sum-row, .game-card.collapsed .team-record { display: none; }
+
+/* ═══ MÓVIL (≤ 640 px): nada se sale de la pantalla ═══ */
+.tabs { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { white-space: nowrap; flex: none; }
+.status-badge { white-space: nowrap; }
+@media (max-width: 640px) {
+  /* Cabecera en una sola línea: logo · estado · tema · actualizar */
+  header { flex-wrap: nowrap; gap: 8px; }
+  .logo { font-size: 0.95rem; letter-spacing: 1px; }
+  .header-right { gap: 6px; min-width: 0; }
+  .last-update { display: none; }
+  .auto-pill { font-size: 10px; padding: 3px 7px; letter-spacing: .4px; }
+  .btn-icon { min-height: 36px; min-width: 36px; }
+
+  /* Pestañas: una línea con desplazamiento lateral */
+  .tab { padding: 10px 12px; font-size: 0.88rem; }
+
+  /* Cabecera del partido: abreviatura, récord y marcador (sin nombre largo) */
+  .dash-head .team-fullname, .game-card.compact .team-fullname { display: none; }
+  .team-row { grid-template-columns: 46px 1fr auto; gap: 8px; }
+  .dash-head { gap: 10px 12px; }
+
+  /* Menú Paneles: se abre hacia la derecha, dentro de la pantalla */
+  .panel-menu-body { left: 0; right: auto; width: min(280px, calc(100vw - 28px)); }
+  .panel-menu-body label { padding: 4px 0; }
+
+  /* Notas ⓘ: hoja fija en la parte baja de la pantalla */
+  .info-body {
+    position: fixed; left: 12px; right: 12px; bottom: 12px; top: auto; width: auto;
+    max-height: 60vh; overflow-y: auto; z-index: 200; font-size: 0.85rem;
+    box-shadow: 0 -4px 30px rgba(15,23,42,0.28);
+  }
+
+  /* Desglose estadístico: etiqueta y valor en una línea, detalle debajo */
+  .stat-table tr { display: grid; grid-template-columns: 1fr auto; align-items: baseline; border-bottom: 1px solid var(--line); padding: 6px 0; }
+  .stat-table tr:last-child { border-bottom: 0; }
+  .stat-table td { border-bottom: 0; padding: 2px 4px; }
+  .stat-label { width: auto; white-space: normal; }
+  .stat-value { padding-right: 4px !important; }
+  .stat-table td.stat-detail { grid-column: 1 / -1; }
+
+  /* Tablas anchas: desplazamiento lateral dentro de su panel */
+  .chart details, .p-eff .table-scroll { overflow-x: auto; }
+  .team-table th, .team-table td { padding-left: 6px; padding-right: 6px; }
+
+  /* Formularios: campos de al menos 16 px para que iOS no haga zoom */
+  .calc-form select, .calc-form input { font-size: 16px; }
+  .hcp-form { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .hcp-table { border-spacing: 3px 3px; }
+  .hcp-side { padding: 6px 8px; }
+  .panel { padding: 12px 12px; }
+
+  /* Portada compacta: los partidos quedan cerca del inicio */
+  .hero { padding: 18px 14px 16px; }
+  .hero h1 { font-size: 1.45rem; margin-bottom: 0; }
+  .hero .subtitle, .cta-buttons { display: none; }
+  .hero-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin-top: 14px; }
+  .hero-stat strong { font-size: 1.1rem; }
+  .hero-stat span { font-size: 0.68rem; }
+}
+@media (max-width: 640px) {
+  /* Navegación por fechas: la fecha se acorta antes de empujar el botón "Hoy" */
+  .date-nav, .games-bar .date-nav { gap: 6px; min-width: 0; max-width: 100%; }
+  .games-bar .date-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85rem; }
+}
+@media (max-width: 360px) {
+  header { padding: 8px 10px; gap: 6px; }
+  .logo { font-size: 0.82rem; letter-spacing: .4px; }
+  .header-right { gap: 4px; }
+  .auto-pill { font-size: 9px; padding: 2px 6px; gap: 4px; }
+  .btn-icon { min-width: 32px; min-height: 32px; padding: 4px 6px; }
+  main { padding-left: 6px; padding-right: 6px; }
+}
+.team-record { white-space: nowrap; }

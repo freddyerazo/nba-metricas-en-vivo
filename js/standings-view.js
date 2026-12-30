@@ -28,7 +28,8 @@
     const name = st.type && st.type.name;
     const q = n => (n <= 4 ? 'Q' + n : n === 5 ? 'OT' : 'OT' + (n - 4));
     if (name === 'STATUS_HALFTIME') return 'Descanso';
-    if (name === 'STATUS_END_PERIOD') return 'Fin ' + q(st.period);
+    // ESPN a veces deja el estado "en juego" con el reloj a 0.0 al acabar el cuarto
+    if (name === 'STATUS_END_PERIOD' || Number(st.clock) === 0 || /^0(:00|\.0)?$/.test(st.displayClock || '')) return 'Fin ' + q(st.period);
     return q(st.period) + ' ' + (st.displayClock || '');
   }
   function setLive(events) {
@@ -65,6 +66,13 @@
       t.setAttribute('aria-selected', on ? 'true' : 'false');
       t.tabIndex = on ? 0 : -1;
       if (on && focus) t.focus();
+      // En el móvil la barra de pestañas se desplaza: se centra la elegida
+      // (solo en horizontal, sin mover la página)
+      const bar = t.parentElement;
+      if (on && bar && bar.scrollWidth > bar.clientWidth) {
+        const tb = t.getBoundingClientRect(), bb = bar.getBoundingClientRect();
+        bar.scrollLeft += (tb.left - bb.left) - (bb.width - tb.width) / 2;
+      }
     });
     const isGames = GAME_VIEWS.includes(view);
     document.getElementById('view-partidos').hidden = !isGames;
