@@ -96,6 +96,24 @@ function slateDate(now = new Date()) {
   return `${p.year}${p.month}${p.day}`;
 }
 
+/*
+ * Sube los datos al Worker de Cloudflare (tools/cloud-sync.js) para que la
+ * página publicada los lea en cualquier dispositivo. Si falla, se anota una
+ * vez y se reintenta en el siguiente minuto; nunca detiene la grabación.
+ */
+const cloud = require('./cloud-sync.js');
+let cloudFailing = false;
+async function cloudPush(key) {
+  if (!cloud.localConfig()) return;
+  try {
+    await cloud.push(key);
+    if (cloudFailing) { log('Subida a Cloudflare restablecida.'); cloudFailing = false; }
+  } catch (e) {
+    if (!cloudFailing) log(`No se pudo subir ${key} a Cloudflare: ${e.message} (se reintenta)`);
+    cloudFailing = true;
+  }
+}
+
 async function tick(state) {
   const day = slateDate();
   // Cada proceso graba una sola jornada. Si cambió (p. ej. el PC estuvo
@@ -162,7 +180,7 @@ async function tick(state) {
       : ev.status.displayClock;
     log(`${label} ${M.periodLabel(clock.period - 1)} ${shownClock}  ${snap.aPts}-${snap.hPts}  línea previa ${preLine ?? '–'} · en vivo ${snap.liveLine ?? '–'}`);
   }
-  if (live > 0) exportLiveLines();
+  if (live > 0) { exportLiveLines(); await cloudPush('live-lines'); }
   return { pending, live, total: events.length, nextStartMin };
 }
 
@@ -233,6 +251,8 @@ async function main() {
     await sleep(res.live > 0 ? INTERVAL_MS : IDLE_MS);
   }
   keepAwake(false);
+  exportLiveLines();
+  await cloudPush('live-lines');
   // Al cerrar la jornada: actualizar el panel de rendimiento con toda la temporada.
   // La tarea se relanza cada 30 min por si el proceso muere; para no repetirlo en
   // cada relanzamiento, solo se hace si esta ejecución grabó partidos o si
@@ -249,7 +269,7 @@ async function main() {
       { encoding: 'utf8', timeout: 15 * 60000 }
     );
     const out = (r.stdout || '').trim().split('\n').pop();
-    if (r.status === 0 && /^Escrito /.test(out)) log('Rendimiento actualizado: ' + out);
+    if (r.status === 0 && /^Escrito /.test(out)) { log('Rendimiento actualizado: ' + out); await cloudPush('performance'); }
     else log('No se pudo actualizar el rendimiento: ' + (r.error ? r.error.message : (r.stderr || out || 'sin salida').trim().split('\n').pop()));
   } catch (e) { log('No se pudo actualizar el rendimiento: ' + e.message); }
 }

@@ -1134,7 +1134,10 @@
         document.getElementById('games-container').classList.remove('no-anim');
         render(state.lastEvents);
       }
-    }
+    },
+    // Vuelve a pintar con los datos ya descargados (p. ej. al llegar la línea
+    // en vivo grabada desde la nube, js/remote.js)
+    refresh() { if (state.lastEvents) rerender(); }
   };
   document.getElementById('games-container').addEventListener('click', e => {
     const col = e.target.closest('[data-collapse]');

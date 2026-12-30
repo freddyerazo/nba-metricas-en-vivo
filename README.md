@@ -8,15 +8,16 @@ Dashboard de partidos NBA con métricas de ritmo y proyección del total, a part
 
 **https://freddyerazo.github.io/nba-metricas-en-vivo/** — funciona en cualquier dispositivo (ordenador, tableta o móvil), sin instalar nada. Los datos en vivo se piden a ESPN desde el propio navegador.
 
-Los datos que genera el PC (panel Rendimiento en `data/performance.js` y líneas en vivo grabadas en `data/live-lines.js`) solo se actualizan en la versión en línea cuando se suben al repositorio:
+### Datos grabados en la nube (Cloudflare)
 
-```
-git add data/performance.js data/live-lines.js data/live_snapshots.jsonl
-git commit -m "Datos de la jornada"
-git push
-```
+Lo que graba el registrador en el PC llega a la versión en línea **al momento**, sin hacer commits, a través de un Worker de Cloudflare (`cloudflare/worker.js`, almacenamiento Workers KV, plan gratuito):
 
-GitHub Pages publica los cambios en 1–2 minutos.
+- **Registrador → nube:** `tools/record-live.js` sube la línea en vivo (`live-lines`) cada minuto con partidos en juego, y el panel Rendimiento (`performance`) al cerrar la jornada (`tools/cloud-sync.js`). Si falla la red, lo anota en el log y sigue grabando.
+- **Nube → página:** `js/remote.js` lee `https://nba-metricas-en-vivo.nba-metricas.workers.dev/live-lines` cada minuto y `/performance` cada 15 min. Si la nube no responde, la página usa los archivos de `data/` que vienen con ella.
+- **Seguridad:** la lectura es pública (CORS abierto, solo GET). Para escribir hace falta el token secreto del Worker (`WRITE_TOKEN`), que en el PC está en `tools/cloudflare.local.json`, excluido de git. Sin él, el Worker responde 401.
+- **Subida manual:** `node tools/cloud-sync.js`. **Redesplegar el Worker:** `cd cloudflare && npx wrangler@4 deploy`.
+
+Los archivos de `data/` del repositorio se pueden seguir subiendo con `git push` como copia, pero ya no hace falta para ver los datos en el móvil.
 
 ## Uso local
 

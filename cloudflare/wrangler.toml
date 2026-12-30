@@ -1,0 +1,11 @@
+# Worker que guarda y sirve los datos del registrador (ver worker.js).
+# Desplegar:   cd cloudflare && npx wrangler@4 deploy
+# Token:       npx wrangler@4 secret put WRITE_TOKEN   (el mismo de tools/cloudflare.local.json)
+name = "nba-metricas-en-vivo"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "NBA_DATA"
+id = "5b2247ea49274267885ec54d5e2712cd"
